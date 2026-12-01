@@ -28,6 +28,7 @@ ON_DUCK = ("总线 ID 200 的 IMU 由主程序启动时自动识别。I²C IMU �
 # （5° 是 imu_calib RULES 的 stand_confirm_deg：robotd 自己验方向时直立只放 5°）
 CHECK_MAX_DIFF_DEG = 2.0
 IMU_VERIFICATION_CONTRACT = "upright_nose_down_v1"
+IMU_HOME_CONTRACT = "home_mount_v1"
 
 
 class Refused(Exception):
@@ -159,6 +160,7 @@ class ImuBackend:
         self._capture_basis = None
         self._result_basis = None
         self._verify_lock = asyncio.Lock()
+        self.home_verification_task = None
         self.job = None              # 粗校采数 / 交给主程序验证的进度
         self.detected = None         # 最近一次识别芯片的结果（这一步还没有）
         self.last_result = None      # 最近一次 solve 的结果：写入只认这一份
@@ -219,7 +221,8 @@ class ImuBackend:
 
     def _motion_sampling(self, bus, source, redo):
         """Read-only collection in motion HOME; no mode/torque command here."""
-        _, mount = mount_of(bus, fresh_calib(self.rd))
+        calib = fresh_calib(self.rd)
+        _, mount = mount_of(bus, calib)
         try:
             self._normalized_quat((mount or {}).get("quat"))
             known_mount = True
@@ -232,10 +235,14 @@ class ImuBackend:
                and hd.get("restore_pending") is False and hd.get("temporary_gains_applied") is False)
         guard = bus.get("home_start_guard") or {}
         error = guard.get("max_joint_error_deg") if isinstance(guard, dict) else None
+        legacy_ready = (isinstance(error, (int, float)) and not isinstance(error, bool)
+                        and math.isfinite(error) and 0 <= error <= 5)
+        hold_ready = bus.get("imu_calibration_hold_ready", legacy_ready)
         held = (native.get("torque_state_confirmed") is True and native.get("torque_enabled") is True
-                and bus.get("homed") is True and isinstance(error, (int, float)) and not isinstance(error, bool)
-                and math.isfinite(error) and 0 <= error <= 5)
+                and bus.get("homed") is True and hold_ready is True)
         age = native.get("imu_age_ms")
+        if age is None:
+            age = native.get("imu_age_upper_bound_ms")
         reason = None
         if not available:
             reason = "当前不能在 HOME 原地采安装方向：先读取安装方向或进入初次标定模式"
@@ -248,14 +255,20 @@ class ImuBackend:
               or bus.get("torque_off_pending") or bus.get("power_pending") or bus.get("motion")):
             reason = "先停下模型并保持 HOME：正在起身或策略接管时不能采数"
         elif not (held or off):
-            reason = "先等 HOME 站稳（关节误差 ≤5°），或确认全部卸力"
+            reason = "等关节停稳后再采数，也可扶稳并卸力后采数"
         elif (native.get("imu_ready") is not True or not isinstance(age, (int, float))
               or isinstance(age, bool) or not math.isfinite(age) or not 0 <= age <= 250
               or bus.get("all_joints_fresh") is not True or bus.get("fresh_sample") is not True):
             reason = "IMU 或关节读数不新鲜：等实时数据恢复再采数"
         elif helper.flag_present():
             reason = "舵机页占着总线：先交还主程序"
-        return {"available": available, "reason": reason, "needs_unload": not off}
+        live_verify = (available and isinstance(calib, dict)
+                       and calib.get("imu_home_verification_contract") == IMU_HOME_CONTRACT)
+        return {"available": available, "reason": reason,
+                "hold_ready": held,
+                "live_verify": live_verify,
+                "verify_reason": None if held else "先站姿使能并等 HOME 站稳，再验证和保存",
+                "needs_unload": not (off or live_verify)}
 
     def _redo_view(self, bus, source):
         redo = helper.imu_redo_state(root=self.root)
@@ -327,16 +340,16 @@ class ImuBackend:
                          or bus.get("power_pending") or bus.get("motion") or bus.get("home_recovery")
                          or bus.get("policy_enabled") is True or bus.get("policy_motion_enabled") is True)
         error = hold.get("max_error_deg")
+        legacy_ready = (isinstance(error, (int, float)) and not isinstance(error, bool)
+                        and math.isfinite(error) and 0 <= error <= 5)
         settled_hold = (bus.get("mode") == "commissioning"
                         and bus.get("phase") == "holding" and bus.get("torque_state") == "all_enabled"
                         and hold.get("stage") == "holding" and native.get("torque_state_confirmed") is not False
-                        and isinstance(error, (int, float)) and not isinstance(error, bool)
-                        and math.isfinite(error) and 0 <= error <= 5)
+                        and hold.get("imu_calibration_ready", legacy_ready) is True)
         relaxed = (bus.get("torque_state") == "off" and native.get("torque_state_confirmed") is not True
                    and not hold)
         if transitioning or not (relaxed or settled_hold):
-            raise Refused("初次 IMU 粗校需要已卸力，或标定模式的站姿使能已站稳（HOME 误差 ≤5°）；"
-                          "正在起身、运动或卸力未确认时不能采数。双手扶稳鸭子")
+            raise Refused("双手扶稳鸭子，等站姿关节停稳或确认已卸力后再采数")
         if redo.get("active"):
             if redo.get("phase") not in ("commissioning", "finish_failed"):
                 raise Refused(redo.get("reason") or "重做初次 IMU 校准的模式切换未完成：先取消或恢复会话")
@@ -532,6 +545,8 @@ class ImuBackend:
             msg = "低头方向不对：模块装法可能反了，或者绕竖直轴转了约 90°。对照模块实际装法重做"
         elif "no nose-down tip" in low or "within 20 s" in low:
             msg = "超时没看到往前低头：摆正以后要在 20 秒内往前低头 15–30° 并停住"
+        elif "verify-imu-home cancelled" in low or "the calibration hold is not steady" in low:
+            msg = "HOME 保持中断或反馈不再新鲜：扶稳后再验证"
         elif "cancelled by relax" in low:
             msg = "验证被卸力打断了：扶好鸭子，重新做一次"
         else:
@@ -608,6 +623,7 @@ class ImuBackend:
         bus = await self._bus_once()
         if bus.get("mode") == "motion":
             return await self._verify_from_home(bus, args, by)
+        self.home_verification_task = None
         if bus.get("mode") != "commissioning":
             raise Refused("主程序已经在运动模式：站起来以后用站着校准")
         redo = self._coarse_guard(bus)
@@ -628,7 +644,7 @@ class ImuBackend:
         if not last.get("ok") or last.get("mode") != "coarse" or last.get("mount") != mount:
             raise Refused("这份方向不是刚刚粗校算出来的：重新算一次再验证")
         await self._require_verification_contract(source)
-        self.job = {"kind": "coarse", "title": "交给主程序验证",
+        self.job = {"kind": "coarse", "phase": "verify", "title": "交给主程序验证",
                     "msg": "摆正，然后 20 秒内往前低头 15–30°", "target_deg": 20}
         try:
             # fork 的 command_timeout 是 20 秒窗口 + 10 秒；再加 5 秒余量
@@ -679,25 +695,95 @@ class ImuBackend:
         return {"ok": True, "note": "主程序验证通过，安装方向已经写进标定文件", "reply": r, "calibration": status}
 
     async def _verify_from_home(self, bus, args, by):
-        """Handoff the collected candidate only after the user manually unloads."""
+        """Use the running controller when it supports an in-place verification."""
         self._coarse_guard(bus)
         self.view()
         mount = args.get("mount_wxyz") or args.get("mount")
         last = self.last_result
         if (args.get("confirmed") is not True or not isinstance(last, dict) or not last.get("ok")
-                or last.get("mode") != "coarse" or last.get("mount") != mount):
-            raise Refused("这份方向不是刚刚粗校算出来的：重新采数并确认后再验证")
-        if self._result_basis != self._sampling_basis(bus):
+                or (last.get("mode") != "coarse" and last.get("live_verify") is not True)
+                or last.get("mount") != mount):
+            raise Refused("这份方向不是刚刚标定算出来的：重新采数并确认后再验证")
+        basis = self._sampling_basis(bus)
+        if self._result_basis != basis:
             self.last_result = None
             raise Refused("实时读回的 IMU 来源、板卡、原方向或连接已改变：重新采静止和前倾")
         source, old_mount = mount_of(bus, fresh_calib(self.rd))
-        if self._motion_sampling(bus, source, {})["needs_unload"]:
+        transport = calibration_context(bus, source, {})[1]
+        status = await self._rpc_once("robot.busCommand", {"action": "calibration-status"},
+                                      5.0, "核对原地 IMU 核验能力")
+        bus = await self._bus_once()
+        if self._result_basis != self._sampling_basis(bus):
+            self.last_result = None
+            raise Refused("核对期间 IMU 来源、板卡、原方向或连接已改变：重新采静止和前倾")
+        self._coarse_guard(bus)
+        if isinstance(status, dict) and status.get("imu_home_verification_contract") == IMU_HOME_CONTRACT:
+            if reason := self._motion_sampling(bus, source, {})["verify_reason"]:
+                raise Refused(reason)
+            actual = mount_of(bus, status)
+            if status.get("imu_source") != source or actual != (source, old_mount):
+                if actual[0] == source and actual[1] and status.get("imu_source") == source:
+                    self.rd.calib.set(status)
+                self.last_result = None
+                raise Refused("主程序使用的原 IMU 方向已改变：重新采静止和前倾")
+            self.job = {"kind": "coarse", "phase": "verify", "title": "保持站姿验证 IMU 方向",
+                        "msg": "摆正，然后 20 秒内往前低头 15–30°", "target_deg": 20}
+            self._redo_busy = True
+            try:
+                try:
+                    reply = await self._rpc_once(
+                        "robot.busCommand",
+                        {"action": "verify-imu-home", "confirmed": True, "mount_wxyz": mount,
+                         "expected_mount_wxyz": old_mount["quat"]},
+                        35.0, "保持 HOME 验证 IMU 方向")
+                except (RpcError, Timeout, Unreachable) as err:
+                    if isinstance(err, RpcError) and "timed out" not in str(err).lower():
+                        raise Refused(self._translate_verify_error(err)) from err
+                    raise Refused("连接中断，未收到验证结果：重新连接后检查当前保存的方向") from err
+                self._require_verification_proof(reply, source)
+                status = await self._verified_readback(source, mount, motion=True, transport=transport)
+                if getattr(getattr(self.rd, "hello", None), "at", None) != basis[2]:
+                    raise Refused("验证期间主程序连接已改变：重新核对当前保存的方向")
+            except asyncio.CancelledError:
+                self.job = {"kind": "coarse", "title": "IMU 验证连接已断开", "failed": True,
+                            "msg": "重连后检查当前保存的方向"}
+                raise
+            except (RpcError, Timeout, Unreachable, Refused) as err:
+                # The request can lose its reply after the on-board commit.
+                # Reconcile a live readback without claiming an unreceived proof.
+                try:
+                    await self._verified_readback(source, mount, motion=True, transport=transport)
+                except (RpcError, Timeout, Unreachable, Refused):
+                    pass
+                self.job = {"kind": "coarse", "title": "IMU 核验或读回未确认", "failed": True, "msg": str(err)}
+                raise Refused(str(err)) from err
+            finally:
+                self._redo_busy = False
+            self.last_result = None
+            from .commit import clear_pending, load_pending, pending_matches
+            pending = load_pending(self.state_dir)
+            if pending_matches(pending, source, bus):
+                try:
+                    clear_pending(self.state_dir)
+                except OSError as err:
+                    self.log.warn("新 IMU 方向已保存，旧的精校草稿未能清理", cat="IMU", raw=str(err))
+            note = "安装方向已核验、保存并生效"
+            if reply.get("home_held") is True:
+                note += "，保持当前站姿"
+            self.job = {"kind": "coarse", "title": "主程序验证通过", "done": True, "msg": note}
+            self.log.info(note, cat="IMU", ctx={"by": by, "source": source, "mount": mount})
+            return {"ok": True, "note": note, "reply": reply, "calibration": status}
+        if last.get("live_verify") is True:
+            raise Refused("请恢复 HOME 站姿并保持模型停止，再验证并保存这次精校结果")
+        # The live reply supersedes any previously advertised HOME capability.
+        # _coarse_guard already requires a confirmed hold or a confirmed unload.
+        if self._motion_sampling(bus, source, {})["hold_ready"]:
             raise Refused("静止和前倾可以保持 HOME 采集；验证写入前先扶稳并卸力，已采结果会保留")
         await self._require_verification_contract(source)
         if not helper.available():
             raise Refused("验证写入需要新版 root 小助手和 sudoers")
-        transport = calibration_context(bus, source, {})[1]
-        basis = self._sampling_basis(bus)
+        # From here the persisted legacy transaction owns its recovery.
+        self.home_verification_task = None
         self._redo_busy = True
         self.job = {"kind": "coarse", "title": "进入安装方向验证", "msg": "已采结果保留；备份原方向并切换验证模式"}
         try:
@@ -774,15 +860,56 @@ class ImuBackend:
             self.rd.calib.set(status)
         return status
 
+    def _import_mount(self, args, by=None):
+        """导入已有的安装方向：只收 IMU 类型和四元数（页面从文件里取出来的，文件里别的内容不传、不存）。
+        记成「待写入的方向」（跟站着校完同一处 imu-pending.json），上手清单第 3 步「写进主程序」才往鸭子写；
+        这里不往鸭子写任何东西。"""
+        from .commit import CHIP_CN, IMU_SOURCES, save_pending
+        from .commit import Refused as CommitRefused
+        view = self.view()
+        if view.get("profile_error"):
+            raise Refused(view["profile_error"])
+        current = view.get("source")
+        if current not in IMU_SOURCES:
+            raise Refused("主程序还没报用的是哪颗 IMU：等几秒再试")
+        if helper.imu_redo_state(root=self.root).get("active"):
+            raise Refused("重新标定正在进行：先取消重新标定，再导入")
+        source, quat = args.get("source"), args.get("quat")
+        if not isinstance(source, str) or source not in IMU_SOURCES:
+            raise Refused("文件里没写清是哪种 IMU 的方向")
+        if source != current:
+            raise Refused(f"文件里是「{CHIP_CN[source]}」的方向，这只鸭子现在用的是「{CHIP_CN[current]}」：不能导入")
+        if (not isinstance(quat, list) or len(quat) != 4
+                or any(isinstance(c, bool) or not isinstance(c, (int, float)) or abs(c) > 2 or not math.isfinite(c) for c in quat)):
+            raise Refused("文件里的方向不是四个数")
+        norm = math.sqrt(sum(c * c for c in quat))
+        if abs(norm - 1.0) > 1e-3:
+            raise Refused("文件里的方向不是单位四元数")
+        unit = [c / norm for c in quat]
+        if self.commit is None:
+            row = save_pending(self.state_dir, source, unit, {"imported": True}, by, imu_bus=view.get("imu_bus"))
+        else:
+            try:
+                row = self.commit.stage_import(source, unit, by, view.get("imu_bus"))
+            except CommitRefused as exc:
+                raise Refused(str(exc)) from exc
+        self.last_result = None                 # 页面上没写入的那次计算结果不再算数：现在待写入的是导入的这份
+        self._result_basis = None
+        self.log.info("导入了 IMU 安装方向（还没写进主程序）", cat="IMU", raw=json.dumps(row["quat"]),
+                      ctx={"by": by, "source": source})
+        return {"ok": True, "source": source, "mount": row["quat"], "standard": imu_calib.describe_mount(row["quat"])}
+
     async def handle(self, args, by=None):
         op = args.get("op")
         if self._verify_lock.locked():
             raise Refused("安装方向正在验证：等当前操作结束，紧急时仍可卸力")
-        if (op in ("coarse-capture", "solve", "verify", "redo-start", "profile-select")
+        if (op in ("coarse-capture", "solve", "verify", "redo-start", "profile-select", "import-mount")
                 and self.job and not self.job.get("done") and not self.job.get("failed")):
             raise Refused("上一项采集或标定操作还没结束：等它完成再继续")
         if op in ("redo-start", "redo-cancel", "profile-select"):
             return await self._redo_op(args, by)
+        if op == "import-mount":
+            return self._import_mount(args, by)
         if op == "solve":
             samples = args.get("samples")
             if not isinstance(samples, list) or not samples:
@@ -802,6 +929,7 @@ class ImuBackend:
             if redo.get("active") and mode != "coarse":
                 raise Refused("重做初次 IMU 校准期间用静止 / 前倾粗校，可卸力托住或站姿使能后等站稳")
             solve_basis = None
+            live_full = mode == "full" and "basis_mount_wxyz" in args
             if mode == "coarse":
                 bus = await self._bus_once()
                 self._coarse_guard(bus)
@@ -811,6 +939,16 @@ class ImuBackend:
                         self.last_result = None
                         raise Refused("已采数据的安装方向或主程序连接已改变：重新采静止和前倾")
             old = (view["mount"] or {}).get("quat")
+            if live_full:
+                bus = await self._bus_once()
+                self._coarse_guard(bus)
+                sampling = self._motion_sampling(bus, view["source"], redo)
+                if not sampling["live_verify"] or sampling["verify_reason"]:
+                    raise Refused("先恢复 HOME 站姿并保持模型停止，再计算这次精校")
+                solve_basis = self._sampling_basis(bus)
+                if args["basis_mount_wxyz"] != old or solve_basis[1] != tuple(old or ()):
+                    self.last_result = None
+                    raise Refused("采数期间原 IMU 方向已改变：重新采集站着校准")
             old_verified = bool((view["mount"] or {}).get("verified"))
             res = await asyncio.to_thread(lambda: imu_calib.solve(
                 samples, frame="body", old_mount=old, mode=mode, old_verified=old_verified))
@@ -827,13 +965,16 @@ class ImuBackend:
                 self.log.info("IMU 安装方向算出来了（还没写进主程序）", cat="IMU", raw=detail,
                               ctx={"by": by, "source": view["source"], "mode": mode, "old_verified": old_verified})
                 if mode == "full":
-                    try:
-                        from .commit import save_pending
-                        save_pending(self.state_dir, view["source"], res.get("mount"), res.get("quality"), by,
-                                     imu_bus=view.get("imu_bus"))
-                    except Exception as e:  # noqa: BLE001 —— 存不下不影响这一次的结果给页面看
-                        self.log.error("这次的 IMU 方向没记下来", cat="IMU", raw=f"{type(e).__name__}: {e}", exc=True,
-                                       hint="重校的时候还会再记一次；一直不行就导出诊断包")
+                    if live_full:
+                        res["live_verify"] = True
+                    else:
+                        try:
+                            from .commit import save_pending
+                            save_pending(self.state_dir, view["source"], res.get("mount"), res.get("quality"), by,
+                                         imu_bus=view.get("imu_bus"))
+                        except Exception as e:  # noqa: BLE001 —— 存不下不影响这一次的结果给页面看
+                            self.log.error("这次的 IMU 方向没记下来", cat="IMU", raw=f"{type(e).__name__}: {e}", exc=True,
+                                           hint="重校的时候还会再记一次；一直不行就导出诊断包")
                     res["check"] = self._check(res, view, old, old_verified, by)
             else:
                 redo = "、".join(res.get("redo") or []) or "—"
@@ -852,7 +993,12 @@ class ImuBackend:
                 raise
         if op == "verify":
             async with self._verify_lock:
-                return await self._verify(args, by)
+                # A disconnect during the capability probe must also stop the HOME command.
+                self.home_verification_task = asyncio.current_task()
+                try:
+                    return await self._verify(args, by)
+                finally:
+                    self.home_verification_task = None
         if op in ("save", "coarse", "detect", "set_chip"):
             if op == "save":
                 raise Refused("新的 IMU 方向已经记下了：去「上手清单」第 3 步点「写进主程序」")
