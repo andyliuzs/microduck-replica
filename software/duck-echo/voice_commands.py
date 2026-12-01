@@ -222,6 +222,15 @@ def head_frame(command, t):
     return None
 
 
+# ---------------- 音乐口令（本地功能 2026-11-13；执行路由见 music_player.CommandRouter）----------------
+# 上游 music_interaction 只做「听歌反应」，不放歌。播放/切歌/音量这些 music_* 指令
+# 由本机 music_player.py 的 MusicPlayer 执行，speech_control 的 executor 用 CommandRouter 分发。
+# 注意「停/停下/停下来/停住/站住/停步」仍是机器人停步（上面 EXACT）；「停止/停一下」
+# 按 2026-11-12~13 的口令习惯归音乐停止——要停机器人说「停」。
+MUSIC_STOP_NEGATIONS = ('别放了', '不要放了', '不放了', '别唱了', '不要唱了', '不唱了',
+                        '别放音乐', '不要放音乐')
+
+
 # 同一句「站起来」实测有时只有 0.54，动作仍要求整段匹配。
 MIN_CONFIDENCE = 0.50
 
@@ -245,6 +254,20 @@ EXACT = {
     '点头': 'nod', '点点头': 'nod', '点一下头': 'nod', '点个头': 'nod',
     '摇头': 'shake', '摇摇头': 'shake', '摇一下头': 'shake', '摇个头': 'shake',
     '歪头': 'tilt', '歪歪头': 'tilt', '歪一下头': 'tilt', '歪个头': 'tilt', '歪脑袋': 'tilt',
+    # 音乐口令：只在音乐模式有播放器时才有实际动作，由 CommandRouter 分给 MusicPlayer。
+    # 「换一个」口语里常指换歌，归下一首；「停止/停一下」归音乐停止（机器人停步用「停」）。
+    '放歌': 'music_play', '放音乐': 'music_play', '播放': 'music_play',
+    '唱歌': 'music_play', '唱首歌': 'music_play', '唱个歌': 'music_play',
+    '暂停': 'music_pause',
+    '继续': 'music_resume', '接着放': 'music_resume', '接着唱': 'music_resume',
+    '下一首': 'music_next', '下一曲': 'music_next', '换一首': 'music_next', '换一个': 'music_next',
+    '上一首': 'music_prev', '上一曲': 'music_prev', '回上一首': 'music_prev',
+    '大声点': 'music_vol_up', '大声一点': 'music_vol_up', '声音大点': 'music_vol_up',
+    '声音大一点': 'music_vol_up', '音量大点': 'music_vol_up', '音量大一点': 'music_vol_up',
+    '小声点': 'music_vol_down', '小声一点': 'music_vol_down', '声音小点': 'music_vol_down',
+    '声音小一点': 'music_vol_down', '音量小点': 'music_vol_down', '音量小一点': 'music_vol_down',
+    '关掉音乐': 'music_stop', '关音乐': 'music_stop', '不放了': 'music_stop', '不唱了': 'music_stop',
+    '停止': 'music_stop', '停一下': 'music_stop',
 }
 
 NEGATIVE_WORDS = ('不', '别', '甭', '勿')
@@ -296,9 +319,17 @@ def parse_commands(text, confidence):
     if (not isinstance(text, str) or not isinstance(confidence, (int, float))
             or not math.isfinite(confidence) or confidence < MIN_CONFIDENCE):
         return []
-    text = re.sub(r'[\s，。！、,.!]', '', text)
+    # 2026-11-12 真机探测：vosk 会往干净口令前后塞 [unk]、把连喊拼成一段——剥掉 [unk] 再认
+    # （上游原版遇 unk 整句拒识，真机漏听率高）。「别放了」这类明确的音乐停止、「接着放」
+    # 这类继续词自带否定/顺序字，整段先对表放行，再进下面的否定/顺序拦截。
+    text = re.sub(r'[\s，。！、,.!]', '', text).replace('[unk]', '')
+    whole = _squash(text)
+    if whole in MUSIC_STOP_NEGATIONS:
+        return ['music_stop']
+    if whole in EXACT:
+        return [EXACT[whole]]
     if (any(word in text for word in NEGATIVE_WORDS + SEQUENCE_WORDS)
-            or re.search(r'''unk|["'“”‘’「」『』?？]''', text, re.IGNORECASE)):
+            or re.search(r'''["'“”‘’「」『』?？]''', text)):
         return []
     clauses = re.split('|'.join(ADDRESSES), text)
     # 称呼可在开头或结尾出现。两个称呼之间缺少口令则拒绝。

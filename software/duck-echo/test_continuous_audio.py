@@ -97,6 +97,7 @@ class ToggleTests(unittest.TestCase):
     def test_repeat_and_duplicate_press_do_not_toggle(self):
         for value in (1, 1, 2, 2):
             self.button.event(value)
+        self.button.event(0)
         self.assertEqual(self.audio.calls, ['start'])
 
     def test_initially_held_requires_release(self):
@@ -106,12 +107,14 @@ class ToggleTests(unittest.TestCase):
         self.button.event(0)
         self.assertEqual(self.audio.calls, [])
         self.button.event(1)
+        self.button.event(0)
         self.assertEqual(self.audio.calls, ['start'])
 
     def test_disconnect_overflow_or_select_cancels_pending_even_after_session_failed(self):
         self.button.cancel()
         self.assertIn(('stop', False), self.audio.calls)
         self.button.event(1)
+        self.button.event(0)
         self.audio.finished = True
         self.button.tick()
         self.assertFalse(self.button.recording)
@@ -122,12 +125,38 @@ class ToggleTests(unittest.TestCase):
     def test_external_listening_start_and_stop_use_same_actual_toggle_state(self):
         self.audio.active = True
         self.button.event(1)
+        self.button.event(0)
         self.assertIn(('stop', False), self.audio.calls)
         self.assertNotIn('start', self.audio.calls)
-        self.button.event(0)
         self.audio.active = False
         self.button.event(1)
+        self.button.event(0)
         self.assertEqual(self.audio.calls.count('start'), 1)
+
+    def test_long_press_routes_to_dialogue_hook_and_does_not_start_listening(self):
+        long_actions = []
+        self.button = continuous.ToggleButton(self.audio, long_action=lambda: long_actions.append(True))
+        self.button.event(1, now=100.0)
+        self.button.event(0, now=101.0)
+        self.assertEqual(long_actions, [True])
+        self.assertEqual(self.audio.calls, [])
+
+    def test_hold_under_threshold_is_plain_listening(self):
+        long_actions = []
+        self.button = continuous.ToggleButton(self.audio, long_action=lambda: long_actions.append(True))
+        self.button.event(1, now=100.0)
+        self.button.event(0, now=100.4)
+        self.assertEqual(long_actions, [])
+        self.assertEqual(self.audio.calls, ['start'])
+
+    def test_release_while_recording_closes_even_on_long_hold(self):
+        long_actions = []
+        self.button = continuous.ToggleButton(self.audio, long_action=lambda: long_actions.append(True))
+        self.audio.active = True
+        self.button.event(1, now=100.0)
+        self.button.event(0, now=103.0)
+        self.assertEqual(long_actions, [])
+        self.assertIn(('stop', False), self.audio.calls)
 
 
 class SegmentTests(unittest.TestCase):

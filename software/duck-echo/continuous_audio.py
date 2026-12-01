@@ -12,22 +12,34 @@ RATE, FRAME_BYTES = 48000, 4
 
 
 class ToggleButton:
-    def __init__(self, audio, initially_down=False):
+    """R3 开关。短按开本地监听；长按(>=LONG_PRESS_S)交给 long_action（监听+豆包对话，
+    由注入方复用 AudioControl 的全部护栏）；监听开着时按下再松开=关（对话随监听一起收）。"""
+    LONG_PRESS_S = 0.9
+
+    def __init__(self, audio, initially_down=False, long_action=None):
         self.audio, self.down = audio, initially_down
         self._recording = False
+        self.since = None
+        self.long_action = long_action
 
     @property
     def recording(self):
         return getattr(self.audio, 'active', self._recording)
 
     def event(self, value, now=None):
-        if value == 0:
-            self.down = False
-        elif value == 1 and not self.down:
+        now = time.monotonic() if now is None else now
+        if value == 1 and not self.down:
             self.down = True
+            self.since = now
+        elif value == 0 and self.down:
+            self.down = False
+            held = None if self.since is None else now - self.since
+            self.since = None
             if self.recording:
                 self.cancel(announce=True)
-            else:
+            elif held is not None and self.long_action is not None and held >= self.LONG_PRESS_S:
+                self.long_action()
+            elif held is not None:
                 self.audio.start()
                 self._recording = True
 

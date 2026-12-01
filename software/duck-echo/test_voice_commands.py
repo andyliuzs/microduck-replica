@@ -13,8 +13,38 @@ class ParserTests(unittest.TestCase):
         self.assertEqual(voice.parse_command('站 起 来', 0.95), 'stand')
         self.assertEqual(voice.parse_command('起立', 0.95), 'stand')
 
+    def test_unk_noise_and_shouted_repeats_are_commands(self):
+        # 2026-11-12 真机探测:vosk 会往干净口令前后塞 [unk],连喊拼成一段
+        self.assertEqual(voice.parse_command('[unk] 站起来', 0.9), 'stand')
+        self.assertEqual(voice.parse_command('站起来 站起来', 1.0), 'stand')
+        self.assertEqual(voice.parse_command('[unk] 坐下', 0.9), 'sit')
+        self.assertEqual(voice.parse_command('鸭子 [unk] 起来 吧', 0.9), 'stand')
+
+    def test_music_commands_route_to_music_actions(self):
+        # 2026-11-13：播放/切歌/音量/音乐停止走 music_*（MusicPlayer 经 CommandRouter 执行）；
+        # 上游 music_interaction 只做听歌反应，不放歌，这两套并存不冲突。
+        cases = [
+            ('放歌', 'music_play'), ('唱首歌', 'music_play'), ('鸭鸭放音乐', 'music_play'),
+            ('暂停', 'music_pause'), ('继续', 'music_resume'), ('接着放', 'music_resume'),
+            ('下一首', 'music_next'), ('换一个', 'music_next'), ('上一曲', 'music_prev'),
+            ('大声点', 'music_vol_up'), ('音量小一点', 'music_vol_down'),
+            ('关掉音乐', 'music_stop'), ('停止', 'music_stop'), ('停一下', 'music_stop'),
+            ('别放了', 'music_stop'), ('不放了', 'music_stop'),
+        ]
+        for text, want in cases:
+            self.assertEqual(voice.parse_command(text, 0.9), want, text)
+        # 「停」一族仍是机器人停步；一段话里音乐+姿势可并存（称呼分隔）
+        self.assertEqual(voice.parse_command('停', 0.9), 'stop')
+        self.assertEqual(voice.parse_command('站住', 0.9), 'stop')
+        self.assertEqual(voice.parse_commands('鸭鸭放歌鸭鸭点头', 0.9), ['music_play', 'nod'])
+        # 其余否定句照拦；夹着 [unk] 的完整音乐口令按真机证据放行
+        for text in ('不要点头', '别站起来', '不要坐下'):
+            self.assertIsNone(voice.parse_command(text, 0.9), text)
+        self.assertEqual(voice.parse_command('[unk]下一首', 0.9), 'music_next')
+
     def test_negation_quotes_and_long_sentences_are_not_commands(self):
-        for text in ['不要坐下', '别站起来', '复读坐下', '他说坐下', '坐下再站起来', '坐下吧然后再说', '你现在不要站起来']:
+        for text in ['不要坐下', '别站起来', '复读坐下', '他说坐下', '坐下再站起来', '坐下吧然后再说', '你现在不要站起来',
+                     '复读 站起来', '他说 站起来', '我说 坐下', '坐下 站起来', '站起来 坐下']:
             self.assertIsNone(voice.parse_command(text, 1.0), text)
 
     def test_low_confidence_and_nonfinite_results_are_rejected(self):
@@ -49,7 +79,7 @@ class ParserTests(unittest.TestCase):
 
     def test_unsafe_or_incomplete_clauses_do_not_dispatch_other_commands(self):
         for text in ('别让鸭鸭站起来', '他说鸭鸭坐下', '不要鸭鸭前滚翻', '“鸭鸭前滚翻”',
-                     '[unk]前滚翻', '起立 站起来 招 [unk]', '前 捡 前 滚 翻', '翻',
+                     '起立 站起来 招 [unk]', '前 捡 前 滚 翻', '翻',
                      '翻 鸭 鸭 摇头', '翻 要 歪头', '鸭鸭点头鸭鸭什么鸭鸭摇头',
                      '鸭鸭点头鸭鸭别摇头', '点头鸭鸭鸭鸭歪头', '他会不会做前滚翻',
                      '它在做前滚翻', '鸭鸭请'):

@@ -227,7 +227,7 @@ class TriggerModeTests(unittest.TestCase):
         import audio_control
         import speech_control
         recognizer = SimpleNamespace(model=object())
-        def inspect_audio(audio, stopped, selected, trigger_mode):
+        def inspect_audio(audio, stopped, selected, trigger_mode, long_action=None):
             self.assertIsNotNone(getattr(audio, 'music', None), 'music streaming is not integrated')
             self.assertTrue(audio.voice.ready.wait(1))
             self.assertIs(audio.voice.recognizer, recognizer)

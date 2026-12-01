@@ -335,11 +335,11 @@ def devices(node=None):
     return result
 
 
-def make_button(audio, initially_down=False, trigger_mode='toggle'):
+def make_button(audio, initially_down=False, trigger_mode='toggle', long_action=None):
     if trigger_mode == 'hold':
         return HoldButton(audio, initially_down=initially_down, repeat_on_limit=audio.voice is None)
     from continuous_audio import ToggleButton
-    return ToggleButton(audio, initially_down=initially_down)
+    return ToggleButton(audio, initially_down=initially_down, long_action=long_action)
 
 
 def binding_pressed(fd,binding):
@@ -356,8 +356,9 @@ def binding_pressed(fd,binding):
 
 class MappedVoiceInput:
     """Rebase raw bindings and held edges whenever native ownership changes."""
-    def __init__(self,audio,current,trigger_mode='toggle'):
+    def __init__(self,audio,current,trigger_mode='toggle',long_action=None):
         self.audio,self.current,self.trigger_mode=audio,current,trigger_mode
+        self.long_action=long_action
         self.state=None;self.button=None;self.select_down=False
 
     def cancel(self):
@@ -369,7 +370,7 @@ class MappedVoiceInput:
         self.cancel();self.state=state
         bindings=state['bindings'];r3=bindings.get('r3');select_binding=bindings.get('select')
         self.button=make_button(self.audio,initially_down=self.current(r3) if r3 else True,
-                                trigger_mode=self.trigger_mode)
+                                trigger_mode=self.trigger_mode,long_action=self.long_action)
         self.select_down=self.current(select_binding) if select_binding else False
 
     def event(self,kind,code,value):
@@ -387,7 +388,21 @@ class MappedVoiceInput:
         if self.state and not self.state['blocked']:self.button.tick()
 
 
-def daemon(audio, stopped, selected=None, trigger_mode='toggle'):
+def dialogue_long_press(control, audio, robot):
+    """R3 长按动作：经 AudioControl 开监听+豆包对话（复用全部护栏与互斥）；拒绝时配一声疑问。"""
+    def action():
+        LOG.info('R3 long press: requesting listening+dialogue')
+        response = control.request({'method': 'set', 'listening': True, 'dialogue': True})
+        if not response.get('ok'):
+            LOG.warning('R3 long-press dialogue refused: %s', response.get('error'))
+            try:
+                robot.call('robot.sound', {'tag': 'inquire'})
+            except Exception:  # noqa: BLE001 —— 拒绝提示音失败不影响开关状态
+                pass
+    return action
+
+
+def daemon(audio, stopped, selected=None, trigger_mode='toggle', long_action=None):
     from pad_mapping import PAD_MAPPING
     announced = False
     while not stopped.is_set():
@@ -407,7 +422,8 @@ def daemon(audio, stopped, selected=None, trigger_mode='toggle'):
         button = None
         try:
             fd = os.open(item['path'], os.O_RDONLY | os.O_NONBLOCK)
-            button = MappedVoiceInput(audio,lambda binding:binding_pressed(fd,binding),trigger_mode)
+            button = MappedVoiceInput(audio,lambda binding:binding_pressed(fd,binding),trigger_mode,
+                                      long_action=long_action)
             button.update(mapping)
             LOG.info('listening without grab: %s (%s)', item['name'], item['path'])
             resync = False
@@ -528,7 +544,10 @@ def main(argv=None):
             control_server.start()
             bridge.start()
         if args.action == 'daemon':
-            daemon(audio, stopped, args.input, trigger_mode=args.trigger_mode)
+            # 仅 toggle 模式有 control_server；hold 模式没有对话开关可挂
+            long_action = dialogue_long_press(control_server.control, audio, robot) \
+                if control_server is not None else None
+            daemon(audio, stopped, args.input, trigger_mode=args.trigger_mode, long_action=long_action)
             return 0
         audio.start()
         until = time.monotonic() + args.seconds

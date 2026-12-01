@@ -108,7 +108,7 @@ class MappedVoiceInputTests(unittest.TestCase):
         self.calls.clear()
     def test_custom_r3_and_hat_select_match_raw_binding_only(self):
         self.control.event(1,318,1);self.assertNotIn('start',self.calls)
-        self.control.event(1,305,1);self.assertIn('start',self.calls)
+        self.control.event(1,305,1);self.control.event(1,305,0);self.assertIn('start',self.calls)
         self.control.event(3,16,-1);self.assertIn('cancel',self.calls)
     def test_pause_cancels_and_requires_release_after_resume(self):
         self.control.event(1,305,1)
@@ -116,12 +116,12 @@ class MappedVoiceInputTests(unittest.TestCase):
         self.calls.clear();self.control.event(1,305,1);self.assertEqual(self.calls,[])
         self.control.update(self.state);self.calls.clear()
         self.control.event(1,305,1);self.assertNotIn('start',self.calls)
-        self.control.event(1,305,0);self.control.event(1,305,1);self.assertIn('start',self.calls)
+        self.control.event(1,305,0);self.control.event(1,305,1);self.control.event(1,305,0);self.assertIn('start',self.calls)
     def test_profile_change_rebaselines_held_and_omission_disables(self):
         self.values[306]=True
         changed={**self.state,'bindings':{'r3':{'kind':'key','code':306}}}
         self.control.update(changed);self.calls.clear()
         self.control.event(1,306,1);self.assertNotIn('start',self.calls)
-        self.control.event(1,306,0);self.control.event(1,306,1);self.assertIn('start',self.calls)
+        self.control.event(1,306,0);self.control.event(1,306,1);self.control.event(1,306,0);self.assertIn('start',self.calls)
         self.control.update({**self.state,'bindings':{}});self.calls.clear()
         self.control.event(1,318,1);self.control.event(1,305,1);self.assertNotIn('start',self.calls)
