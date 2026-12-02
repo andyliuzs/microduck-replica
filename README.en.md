@@ -67,9 +67,9 @@ A WeChat group for people working on the same thing — build progress, pitfalls
 The code below is for **Duck Replica Group 17** (WeChat disables QR joins once a group reaches 200 members).
 
 <div align="center">
-  <img src="assets/wechat-group-17.png" alt="Duck Replica Group 17 WeChat QR code" width="280">
+  <img src="assets/wechat-group-17-20261201.png" alt="Duck Replica Group 17 WeChat QR code" width="280">
   <br>
-  <sub><b>Duck Replica Group 17 · QR code valid before 2026-12-01</b> — WeChat group codes are valid for 7 days<br>
+  <sub><b>Duck Replica Group 17 · QR code valid before 2026-12-08</b> — WeChat group codes are valid for 7 days<br>
   If it has expired, open an <a href="https://github.com/fanhao375/microduck-replica/issues">issue</a> and I will post a fresh one</sub>
 </div>
 
@@ -133,7 +133,7 @@ As of **2026-10-25**, **the Feetech replica, first-use workflow and robot motion
 <!-- Keep one row each for the current software and disk image. Put full release notes in the history, newest first. -->
 | Date | ZERO 3W release | When to use it |
 |---|---|---|
-| 2026-12-02 | [Stable software 2026.12.2](https://github.com/fanhao375/microduck-replica/releases/tag/microduck-software-v2026.12.2) | Update an existing card in Studio. Fixes every software update, rollback and companion-driver install being refused from the web page since 2026.11.27. **A card already on 2026.11.27 through 2026.12.1 cannot install this from the page; follow the one-time manual step on the release page first.** Includes the Bluetooth headset microphone from 12.1 and everything before it. [Motion plaza](https://fanhao375.github.io/microduck-replica/motion-plaza/) |
+| 2026-12-03 | [Stable software 2026.12.3](https://github.com/fanhao375/microduck-replica/releases/tag/microduck-software-v2026.12.3) | Update an existing card in Studio. Adds laser tracking: the duck's head and legs follow a red laser dot on the floor. It needs a camera plus the new companion drivers (main program, gamepad and camera daemons), installed separately under Settings → companion driver update; they are optional, can be restored to the old ones, and **have not been verified on a real duck**. Everything else works without them. A card still on 2026.11.27 through 2026.12.1 must first follow the one-time manual step in the [2026.12.2 notes](https://github.com/fanhao375/microduck-replica/releases/tag/microduck-software-v2026.12.2). [Motion plaza](https://fanhao375.github.io/microduck-replica/motion-plaza/) |
 | 2026-11-04 | [Disk image 20261104](https://github.com/fanhao375/microduck-replica/releases/tag/microduck-replica-image-20261104) | Flash a new SD card. The release page lists the preinstalled software version and image checksum. [Flashing guide (Chinese)](docs/更新说明-20261104.md) |
 
 <details>
