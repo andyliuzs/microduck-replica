@@ -1,0 +1,27 @@
+name: Sync Fork
+
+on:
+  schedule:
+    - cron: '0 * * * *'
+  workflow_dispatch: # 允许手动触发
+
+permissions:
+  contents: write # 允许 GITHUB_TOKEN 推送同步结果到 fork
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout your fork
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # 获取完整历史，merge 时才能找到共同祖先
+
+      - name: Sync fork
+        run: |
+          git remote add upstream https://github.com/fanhao375/microduck-replica.git
+          git fetch upstream master
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git merge upstream/master --no-edit
+          git push origin master
