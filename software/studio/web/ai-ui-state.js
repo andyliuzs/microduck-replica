@@ -1,3 +1,4 @@
+import { t as tr } from './i18n/core.js';
 export const ARK_URL = 'https://ark.cn-beijing.volces.com/api/v3';
 export const REALTIME_URL = 'wss://openspeech.bytedance.com/api/v3/duplex/realtime/dialogue';
 export const blankDraft = () => ({name:'',provider:'doubao_ark',base_url:ARK_URL,model:'',auth_mode:'bearer',api_key:'',clear_key:false});
@@ -11,8 +12,8 @@ export function isDirty(form, saved) {
 export function isRealtime(form) { return form?.provider === 'doubao_realtime'; }
 export function missingFields(form, saved) {
   const fields = isRealtime(form)
-    ? [['name','连接名称'],['model','音色 ID']]
-    : [['name','连接名称'],['base_url','Base URL'],['model','Model ID']];
+    ? [['name',tr('连接名称')],['model',tr('音色 ID')]]
+    : [['name',tr('连接名称')],['base_url','Base URL'],['model','Model ID']];
   const missing = fields.filter(([k])=>!form[k]?.trim()).map(([,label])=>label);
   const kept = saved?.key_configured && saved.provider === form.provider && saved.base_url === form.base_url && !form.clear_key;
   if (form.auth_mode === 'bearer' && !form.api_key.trim() && !kept) missing.push('API Key');

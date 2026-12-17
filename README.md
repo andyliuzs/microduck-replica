@@ -1,6 +1,8 @@
 # Microduck 复刻
 
-**简体中文** · [English](README.en.md)
+**简体中文** · [English](README.en.md) · [Русский](README.ru.md)
+
+本分支已加入 [Studio 英文与俄文界面](software/studio/docs/i18n.zh.md)，默认中文，可在「设置 → 界面语言」切换。已发布的 [2026.12.9](https://github.com/fanhao375/microduck-replica/releases/tag/microduck-software-v2026.12.9) 尚不包含这个开关。
 
 基于 [Pollen Robotics Microduck](https://pollen-robotics.com/microduck/) 的第三方整机复刻项目。**飞特 HD-1910 + Radxa ZERO 3W 主线已完成整机复刻并通过实机验证**，提供采购、打印、装配、标定、控制和训练资料。[查看实机动作](#鸭子现在的样子) · [当前完成范围](#现在做到哪了)。
 

@@ -1,10 +1,11 @@
-import { html, useEffect, useRef, useState } from './vendor/preact-htm.module.js';
+import { t as tr } from './i18n/core.js';
+import { html, useEffect, useRef, useState } from './i18n/ui.js';
 import { audioLabel, rhythmLabel } from './audio-ui-state.js';
 
-const DENOISE = [['off', '关'], ['low', '低'], ['moderate', '中'], ['high', '高'], ['very-high', '最高']];
-const CMD_CN = { sit: '坐下', stand: '站起来', walk: '走一小步', stop: '停下',
-  roulade: '前滚翻', ground_pick: '低头捡东西', chirp: '叫一声', greet: '打招呼',
-  nod: '点头', shake: '摇头', tilt: '歪头' };
+const DENOISE = [['off', tr('关')], ['low', tr('低')], ['moderate', tr('中')], ['high', tr('高')], ['very-high', tr('最高')]];
+const CMD_CN = { sit: tr('坐下'), stand: tr('站起来'), walk: tr('走一小步'), stop: tr('停下'),
+  roulade: tr('前滚翻'), ground_pick: tr('低头捡东西'), chirp: tr('叫一声'), greet: tr('打招呼'),
+  nod: tr('点头'), shake: tr('摇头'), tilt: tr('歪头') };
 
 export function AudioInteraction({ pad, link, activity, dialogue }) {
   const status = pad?.audio;
@@ -22,9 +23,9 @@ export function AudioInteraction({ pad, link, activity, dialogue }) {
     busy.current = true; setPending(true); setError(null);
     try {
       const response = await link.cmd('pad.op', {op:'audio', ...values}, 2500);
-      if (alive.current && !response?.ok) setError(response?.reason || response?.error || '语音开关没有完成');
+      if (alive.current && !response?.ok) setError(response?.reason || response?.error || tr('语音开关没有完成'));
     } catch (err) {
-      if (alive.current) setError(err?.message || '语音连接中断');
+      if (alive.current) setError(err?.message || tr('语音连接中断'));
     } finally {
       busy.current = false;
       if (alive.current) setPending(false);
@@ -42,26 +43,26 @@ export function AudioInteraction({ pad, link, activity, dialogue }) {
       <a class="btn-light" href="#/settings" data-ai-link>配置 AI（文字 / 实时语音）</a>
       <button type="button" class=${status?.listening ? 'motion-stop' : 'btn-primary'} data-audio="listening"
         disabled=${!ready || !status?.available} onClick=${() => change({listening:!status?.listening})}>
-        ${status?.listening ? '关闭监听' : '开启监听'}</button>
+        ${status?.listening ? tr('关闭监听') : tr('开启监听')}</button>
       <button type="button" class="btn-light" data-audio="music" disabled=${!ready || !status?.available || dlgOn}
-        onClick=${() => change({music:!status?.music})}>${status?.music ? '退出音乐模式' : '听音乐'}</button>
+        onClick=${() => change({music:!status?.music})}>${status?.music ? tr('退出音乐模式') : tr('听音乐')}</button>
       ${'echo' in (status || {}) ? html`<button type="button" class=${status.echo ? 'btn-primary' : 'btn-light'} data-audio="echo"
         aria-pressed=${!!status.echo} disabled=${!ready || !status?.available}
         title="开着：没认出口令的话，鸭子用变调的鸭子声复读一遍；口令照常执行"
-        onClick=${() => change({echo:!status.echo})}>${status.echo ? '复读：开' : '复读：关'}</button>` : null}
+        onClick=${() => change({echo:!status.echo})}>${status.echo ? tr('复读：开') : tr('复读：关')}</button>` : null}
       ${'denoise' in (status || {}) ? html`<label class="audio-denoise" title="麦克风降噪：越高底噪越小，人声也越容易发闷；口令认不准就往低调">
         降噪 <select data-audio="denoise" value=${status.denoise} disabled=${!ready || !status?.available}
           onChange=${event => change({denoise:event.target.value})}>
           ${DENOISE.map(([value, label]) => html`<option value=${value} selected=${status.denoise === value}>${label}</option>`)}
         </select></label>` : null}
     </div>
-    ${error || status?.error ? html`<p class="motion-error" role="alert">${error || status.error}</p>` : null}
-    ${!status?.available ? html`<p class="pd-small-p">${status?.why || '等待语音服务连接'}</p>` : null}
+    ${error || status?.error ? html`<p class="motion-error" role="alert">${tr(error || status.error)}</p>` : null}
+    ${!status?.available ? html`<p class="pd-small-p">${tr(status?.why || tr('等待语音服务连接'))}</p>` : null}
     ${status?.available && status?.voice_ready === false && !status?.error
       ? html`<p class="motion-error" role="alert">语音识别还没准备好（模型加载中或没装好；稍等十几秒，一直这样就看一眼 duck-echo 日志）。</p>`
       : null}
     ${status?.last?.accepted === false
-      ? html`<p class="motion-error" role="alert">最近一次「${CMD_CN[status.last.command] || status.last.command}」没成功${status.last.reason ? `：${status.last.reason}` : ''}</p>`
+      ? html`<p class="motion-error" role="alert">最近一次「${CMD_CN[status.last.command] || status.last.command}」没成功${tr(status.last.reason ? `：${status.last.reason}` : '')}</p>`
       : null}
     <div class="pd-sec-h" style="margin-top:14px">AI 对话（豆包实时语音）</div>
     <div class="motion-toolbar">
@@ -85,8 +86,8 @@ export function AudioInteraction({ pad, link, activity, dialogue }) {
       叫声按近期节奏感觉变化；低置信度时会用询问声回应。音乐模式暂不执行坐站口令或复读整首歌。</p>` : null}
     <p class="pd-small-p motion-note">R3 按一下开启并短叫一声，再按一下关闭；提示声后稍停再说话。
       日常口令是“坐下”“站起来”“停”“点头”“摇头”“歪头”“前滚翻”“低头捡东西”“叫一声”“打招呼”，
-      执行后用叫声确认。${status?.echo ? '复读开着：不是口令的话，鸭子用变调的鸭子声复读一遍。'
-        : '普通话语不会原样播放；想让鸭子学你说话，点「复读」打开。'}
+      执行后用叫声确认。${status?.echo ? tr('复读开着：不是口令的话，鸭子用变调的鸭子声复读一遍。')
+        : tr('普通话语不会原样播放；想让鸭子学你说话，点「复读」打开。')}
       AI 对话开着时不执行本地坐站口令，由 AI 决定动作。</p>
     <p class="pd-small-p motion-note">监听会持续到关闭。听音乐后，先关闭实体手柄、站稳并点“开始走”，
       再保持网页在前台并停留在遥控区，点下面的“随乐律动”。头部会小幅跟拍；身体跟随效果取决于运动模型。

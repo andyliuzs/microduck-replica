@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
 """Expose one Bluetooth Wii Remote as a standard gamepad for padd."""
-import fcntl
 import os
 import re
 import select
@@ -8,6 +7,9 @@ import struct
 import sys
 import time
 from pathlib import Path
+
+if sys.platform == "linux":
+    import fcntl
 
 EV_SYN, EV_KEY = 0, 1
 SYN_REPORT, SYN_DROPPED = 0, 3
@@ -49,12 +51,15 @@ class Mapping:
         keys = set(keys) & WIIMOTE_KEYS
         rising = keys - self.previous
         self.previous = keys
+        # Always send a release frame between Select pulses, even when a
+        # second stop key rises on the exact frame that ends the first pulse.
+        was_stopping = bool(self.stop_until)
         if now >= self.stop_until:
             self.stop_until = 0
             if not keys:
                 self.ready = True
         # A fixed pulse prevents a held minus from requesting the native 2s shutdown.
-        if rising & {MINUS, HOME}:
+        if not was_stopping and rising & {MINUS, HOME}:
             self.stop_until = now + .15
             self.ready = False
             self.start = False
@@ -146,6 +151,8 @@ def forward(source, gamepad):
 
 
 def main():
+    if sys.platform != "linux":
+        raise SystemExit("The Wii Remote adapter requires Linux with UHID.")
     with open(sys.argv[1], 'rb', buffering=0) as remote, open('/dev/uhid', 'r+b', buffering=0) as gamepad:
         address = remote_address(remote.fileno())
         fcntl.ioctl(remote, evdev_ioctl(1, 0x90, 4), 1)  # EVIOCGRAB
