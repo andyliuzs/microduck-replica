@@ -2,6 +2,8 @@
 
 **English** · [简体中文](README.md) · [Русский](README.ru.md)
 
+**[fanduck for Android](https://github.com/fanhao375/microduck-replica/releases/tag/fanduck-v1.0.46)** · Developed and shared by [@Liangjin5437](https://github.com/Liangjin5437). Read the [1.0.46 usage notes](software/fanduck-app/README.md#before-use) before using the joysticks, disconnecting or calibrating the IMU.
+
 ## Using Studio in English
 
 **Source preview.** The language switch is included in this branch. The [2026.12.9 software release](https://github.com/fanhao375/microduck-replica/releases/tag/microduck-software-v2026.12.9) predates it. The [1104 image](https://github.com/fanhao375/microduck-replica/releases/tag/microduck-replica-image-20261104) is the base for the Radxa ZERO 3W. Its name alone does not tell you which Studio version is installed.
@@ -14,16 +16,9 @@ To open the sign-in page in English, use `/?lang=en` or `/m.html?lang=en` on you
 
 The 2026.12.9 optional driver bundle uses [control.69](https://github.com/fanhao375/microduck/tree/4d60c300c6d271feaafe75aa9b342cae42b4b9fe) for `robotd`, `padd-feetech` (installed as `padd`) and `mediad`. It reuses `autod`, `mapd`, `tofd` and `btd` from [control.62](https://github.com/fanhao375/microduck/tree/f7ff66ad83be8d29156f8e468d05d3857cb06c77). The [build notes](https://github.com/fanhao375/microduck/blob/534ae3c60e5c99e555118f84c4f90ec71ff108f5/docs/replica-builds.md) list all seven programs. This UI change keeps those versions.
 
-- [Wii Remote](software/wii-remote/README.md) requires a separate Linux adapter. Hold B and press + for Start. Minus or Home sends a short Select pulse.
+- [Wii Remote](software/wii-remote/README.md) requires a separate Linux adapter. Hold B and press + for Start. Use Home for emergency stop with the default input map. Minus sends Select on the original adapter and LT on v2.
 - [Xbox Bluetooth troubleshooting](docs/Xbox手柄蓝牙反复断线-20261208.md) is a guide in Chinese.
 - The [IMX219 indoor patch](software/firmware-overrides/mediad/camera-indoor-low-gain.md) targets daemon 0.15.2. Do not apply it to control.69. The [AirPods microphone patch](software/firmware-overrides/bluez-alsa/airpods-microphone.md) requires rebuilding BlueALSA. Installing Studio alone enables neither patch.
-
-<p>
-  <a href="https://nexamaker.com/product/microduck-biped-robot-diy-kit/">
-    <img src="assets/partners/nexamaker-microduck-kit.png" alt="NexaMaker: optional MicroDuck DIY kits. Partner link. Code fanhao: US$10 off eligible orders." width="640">
-  </a><br>
-  <sub>Affiliate link</sub>
-</p>
 
 A third-party full-robot replica project based on [Pollen Robotics' Microduck](https://pollen-robotics.com/microduck/). **The main Feetech HD-1910 + Radxa ZERO 3W build is assembled and operational, with real hardware validation.** Resources cover sourcing, printing, assembly, calibration, control and training. [Hardware demos](#the-ducks-in-action) · [Current completion scope](#where-things-stand).
 
@@ -33,12 +28,12 @@ Match the full model printed on the board before downloading. **Radxa ZERO 3W** 
 
 | Board | Image download | First use |
 |---|---|---|
-| **Radxa ZERO 3W** | [ZERO 3W · 20261104 image](https://github.com/fanhao375/microduck-replica/releases/tag/microduck-replica-image-20261104) · [Previous stable image](https://github.com/fanhao375/microduck-replica/releases/tag/microduck-replica-image-20261027) | [ZERO 3W flashing and setup](software/image/烧录和第一次使用.md) |
-| **Radxa Cubie A7Z** | [A7Z preview1 image](https://github.com/Liangjin5437/microduck-replica/releases/tag/a7z-duck-image-20261109-preview1) | [Flashing and setup](radxa-cubie-a7z/image/README.md) · [IMX219 camera support in source, after preview1](radxa-cubie-a7z/control/camera/README.md) |
+| **Radxa ZERO 3W** | [ZERO 3W · 20261104 image](https://github.com/fanhao375/microduck-replica/releases/tag/microduck-replica-image-20261104) · [Previous stable image](https://github.com/fanhao375/microduck-replica/releases/tag/microduck-replica-image-20261027) | [ZERO 3W flashing and setup](software/image/烧录和第一次使用.md) · [Radxa Wi-Fi driver and checks](software/image/radxa-zero3w/README.en.md) |
+| **Radxa Cubie A7Z** | [A7Z RC1 community pre-release (.img.xz)](https://github.com/qianruiluo/microduck-replica-a7z/releases/download/a7z-duck-image-20261212-rc1/a7z-duck-image-20261212-rc1.img.xz) · [SHA-256](https://github.com/qianruiluo/microduck-replica-a7z/releases/download/a7z-duck-image-20261212-rc1/a7z-duck-image-20261212-rc1.img.xz.sha256) | [RC1 setup (Chinese)](radxa-cubie-a7z/image/README.md) · [Release notes](https://github.com/qianruiluo/microduck-replica-a7z/releases/tag/a7z-duck-image-20261212-rc1) |
 | **Orange Pi Zero 3W (Allwinner A733)** | [Orange Pi R2 preview image](https://github.com/Liangjin5437/microduck-replica/releases/tag/orangepi-zero3w-20261112-r2) | [First boot and Studio password setup](software/orangepi-zero3w/image/README.md) · Controller starts read-only. SD card boot on the A733 board awaits verification. |
 | **SigmaStar board** | Planned community port; no image published yet | [Integration branch](https://github.com/fanhao375/microduck-replica/tree/community/sigmastar) · Exact board model, flashing and first-boot guide are pending. |
 
-**New card:** Flash the 1104 image above. It boots with the stable software version shown on its release page. **Existing card:** Open **Studio → Settings → Software Update** to check for and install the next release. Original 1104 cards need the one-time preparation and a reboot before their first online update. [One-time setup for original cards (Chinese)](https://github.com/fanhao375/microduck-replica/blob/microduck-software-v2026.11.20/software/updater/stock1104/README.md)
+**Radxa ZERO 3W only.** For a new card, flash the 1104 image above. It boots with the stable software version shown on its release page. **Existing card:** Open **Studio → Settings → Software Update** to check for and install the next release. Original 1104 cards need the one-time preparation and a reboot before their first online update. [One-time setup for original cards (Chinese)](https://github.com/fanhao375/microduck-replica/blob/microduck-software-v2026.11.20/software/updater/stock1104/README.md)
 
 **The Feetech HD-1910 build has passed real hardware validation: standing, walking, a forward roll and standing back up.** Our main build uses **15 Feetech HD-1910 servos**. We provide a **ready-to-flash system image** and the **Microduck Studio web console** for Wi-Fi setup, calibration, and remote control from a phone or computer browser.
 
@@ -82,7 +77,7 @@ Scroll horizontally to see more motions. The GIFs are silent previews; click a G
 ### Supported builds
 
 - **Feetech HD-1910 + Radxa Zero 3W**: use this repository's system image and Studio web console.
-- **Feetech HD-1910 + Radxa Cubie A7Z (preview)**: [port sources and notes](radxa-cubie-a7z/README.md) · [download the image for your board](#download-the-image-for-your-board). See the release for the preview's hardware validation status.
+- **Feetech HD-1910 + Radxa Cubie A7Z** users should start with the [community release candidate RC1](https://github.com/qianruiluo/microduck-replica-a7z/releases/tag/a7z-duck-image-20261212-rc1). It defaults to the onboard UART and the kissqy audio profile. USB URT-2 needs a separate serial port configuration. [Versions and rollback](radxa-cubie-a7z/README.md)
 - **Orange Pi Zero 3W (A733)**: [community port](software/orangepi-zero3w/README.md) with Wi-Fi provisioning and Studio. Motion still needs hardware validation.
 - **Dynamixel XL330**: matching CAD and assembly resources are available; use compatible runtime software.
 
@@ -94,12 +89,12 @@ Scroll horizontally to see more motions. The GIFs are silent previews; click a G
 
 A WeChat group for people working on the same thing — build progress, pitfalls, sourcing.
 
-The code below is for **Duck Replica Group 19** (WeChat disables QR joins once a group reaches 200 members).
+The code below is for **Duck Replica Group 20** (WeChat disables QR joins once a group reaches 200 members).
 
 <div align="center">
-  <img src="assets/wechat-group-19-20261220.png" alt="Duck Replica Group 19 WeChat QR code" width="280">
+  <img src="assets/wechat-group-20-20261224.png" alt="Duck Replica Group 20 WeChat QR code" width="280">
   <br>
-  <sub><b>Duck Replica Group 19 · QR code valid before 2026-12-27</b> — WeChat group codes are valid for 7 days<br>
+  <sub><b>Duck Replica Group 20 · QR code valid before 2026-12-31</b> — WeChat group codes are valid for 7 days<br>
   If it has expired, open an <a href="https://github.com/fanhao375/microduck-replica/issues">issue</a> and I will post a fresh one</sub>
 </div>
 
@@ -295,6 +290,7 @@ This repo is not one person's work. Merged code and bench-verified findings are 
 | [@yoyojacky](https://github.com/yoyojacky) | **A Rust test tool for Feetech servos** ([PR #27](https://github.com/fanhao375/microduck-replica/pull/27), merged). A minimal STS/SCS protocol implementation of his own (framing, checksum, ping, register read/write, status parsing). The CLI scans the bus with a progress bar, reads status, moves a servo to a position, and runs single or batch tests that report position error, peak current, peak load, voltage and temperature, with a PASS/FAIL verdict — one command gives you a bench acceptance table → [`tools/sts3215Servo_testtool/`](tools/sts3215Servo_testtool/) |
 | [@Abo1ish](https://github.com/Abo1ish) | **IMU board firmware + attitude view in the debug console** ([PR #32](https://github.com/fanhao375/microduck-replica/pull/32), merged). A base STM32G031 firmware for the imu_to_dxl board that Pollen never open-sourced, verified on real hardware, with host-side tests and a [`VALIDATION.md`](hardware/imu_to_dxl/firmware/VALIDATION.md) that is clear about its limits → [`hardware/imu_to_dxl/firmware/`](hardware/imu_to_dxl/firmware/). He also streams the IMU attitude over J-Link into the web debug console, so the 3D duck's body turns with the real board (`--imu-jlink`, or `--imu-demo` with no hardware) → [`tools/servo-web/`](tools/servo-web/) |
 | [@yansis2026](https://github.com/yansis2026) | **Mobile console and offline voice control** ([PR #52](https://github.com/fanhao375/microduck-replica/pull/52), merged). The `/m` console provides a phone gamepad, model management, and a camera view. The phone sends microphone audio to the duck over HTTPS for onboard Vosk recognition, which works offline over the duck's hotspot. The contributor tested the workflow on their own duck. The merged revision passed software regression tests and awaits another hardware run. See the [mobile and offline guide](software/studio/deploy/OFFLINE.md). |
+| [@Liangjin5437](https://github.com/Liangjin5437) | **[fanduck for Android](software/fanduck-app/README.md)** ([PR #99](https://github.com/fanhao375/microduck-replica/pull/99)). Thank you for bringing Bluetooth setup, live video, dual joysticks, motions and voice controls to a standalone app, and for sharing the Flutter source, tests and build guide. |
 | [@Liangjin5437](https://github.com/Liangjin5437) | **Two board ports.** Cubie A7Z provisioning, grouped UART reads for Feetech HD-1910 and bus IMU, Studio, thermal control and image tooling ([#54](https://github.com/fanhao375/microduck-replica/pull/54)), followed by a [4:3 IMX219 preview](radxa-cubie-a7z/control/camera/README.md) tested on the contributor’s A7Z ([#58](https://github.com/fanhao375/microduck-replica/pull/58)). [Orange Pi Zero 3W (A733)](software/orangepi-zero3w/README.md) adds a preinstalled Studio, first-use password setup and a read-only controller ([#55](https://github.com/fanhao375/microduck-replica/pull/55)). |
 | [@wwwgrass](https://github.com/wwwgrass) | **Studio voice, calibration and device maintenance.** Added [Doubao speech replies and browser audio previews (#61)](https://github.com/fanhao375/microduck-replica/pull/61), [mobile AI chat with head and beak movement and camera input (#62)](https://github.com/fanhao375/microduck-replica/pull/62), and [IMU mounting checks and saving in the HOME stance (#63)](https://github.com/fanhao375/microduck-replica/pull/63) with a compatible driver. Studio also gained [configuration backup and restore, safe shutdown and phone certificate download (#64)](https://github.com/fanhao375/microduck-replica/pull/64). The optional [IMX219 low-light exposure patch (#65)](https://github.com/fanhao375/microduck-replica/pull/65) has been compiled. Low-light image quality still needs a hardware check. |
 | A member of the WeChat group | **Boot recipe for the Radxa Zero 3W V1.12J.** On this batch (WiFi changed to AIC8800DS2), swapping in Radxa's bootloader is not enough. He found by testing that the device tree has to come from Radxa too: **B1 bootloader + B1 DTB + Armbian 6.1.115 kernel + Trixie userland**, and got it booting → written up in the [pitfalls log](踩坑记录.md#软件) and the [image guide](tools/radxa/镜像使用说明.md) (both Chinese) |

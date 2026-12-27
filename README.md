@@ -8,18 +8,22 @@
 
 **[下载《MicroDuck 安装指导书》PDF](https://github.com/fanhao375/microduck-replica/raw/refs/heads/master/docs/MicroDuck-Installation-Guide.pdf)**（机械行者 · 2026-12-14 · 24 页，约 28 MB） · [观看 12 集装配视频](#-装配视频教程)
 
+**[fanduck 安卓 App](https://github.com/fanhao375/microduck-replica/releases/tag/fanduck-v1.0.46)** · 感谢 [@Liangjin5437](https://github.com/Liangjin5437) 开发并开源。安装前请先看 [1.0.46 试用注意事项](software/fanduck-app/README.md#before-use)，尤其是摇杆切换、断开连接和 IMU 标定。
+
 ## 按主板下载镜像
 
 先看主板丝印，再下载对应镜像。**Radxa ZERO 3W（瑞莎）** 和 **Orange Pi Zero 3W（香橙派 A733）** 名称相近，各用各的 SD 卡镜像。
 
 | 主板 | 镜像下载 | 首次使用 |
 |---|---|---|
-| **Radxa ZERO 3W** | [ZERO 3W · 20261104 镜像](https://github.com/fanhao375/microduck-replica/releases/tag/microduck-replica-image-20261104) · [旧版正式镜像](https://github.com/fanhao375/microduck-replica/releases/tag/microduck-replica-image-20261027) | [ZERO 3W 烧录与配网](software/image/烧录和第一次使用.md) |
-| **Radxa Cubie A7Z** | [A7Z preview1 预览镜像](https://github.com/Liangjin5437/microduck-replica/releases/tag/a7z-duck-image-20261109-preview1) | [烧录与配网](radxa-cubie-a7z/image/README.md) · [IMX219 相机适配源码（晚于 preview1）](radxa-cubie-a7z/control/camera/README.md) |
+| **Radxa ZERO 3W** | [ZERO 3W · 20261104 镜像](https://github.com/fanhao375/microduck-replica/releases/tag/microduck-replica-image-20261104) · [旧版正式镜像](https://github.com/fanhao375/microduck-replica/releases/tag/microduck-replica-image-20261027) | [ZERO 3W 烧录与配网](software/image/烧录和第一次使用.md) · [Radxa 无线驱动与验证](software/image/radxa-zero3w/README.md) |
+| **Radxa Cubie A7Z** | [下载 A7Z RC1 社区候选版（.img.xz）](https://github.com/qianruiluo/microduck-replica-a7z/releases/download/a7z-duck-image-20261212-rc1/a7z-duck-image-20261212-rc1.img.xz) · [SHA-256](https://github.com/qianruiluo/microduck-replica-a7z/releases/download/a7z-duck-image-20261212-rc1/a7z-duck-image-20261212-rc1.img.xz.sha256) | [RC1 烧录与配网](radxa-cubie-a7z/image/README.md) · [作者发布说明](https://github.com/qianruiluo/microduck-replica-a7z/releases/tag/a7z-duck-image-20261212-rc1) |
 | **Orange Pi Zero 3W（香橙派 A733）** | [香橙派 R2 预览镜像](https://github.com/Liangjin5437/microduck-replica/releases/tag/orangepi-zero3w-20261112-r2) | [首次开机与 Studio 设密](software/orangepi-zero3w/image/README.md) · 主控默认只读，实板 SD 卡首启待验证。 |
 | **SigmaStar（星宸）板卡** | 适配筹备中，暂未发布镜像 | [适配协作分支](https://github.com/fanhao375/microduck-replica/tree/community/sigmastar) · 具体板型、烧录和首次启动说明待补充。 |
 
-**新卡**下载上表的 1104 镜像，开机即可使用发布页标明的正式软件。**旧卡**在 Studio → 设置 → 软件更新 检查并安装新版。最初的 1104 卡若从未准备过在线更新，先运行一次准备工具并重启。[原卡首次准备说明](https://github.com/fanhao375/microduck-replica/blob/microduck-software-v2026.11.20/software/updater/stock1104/README.md)
+**瑞莎 ZERO 3W 新卡**下载上表的 1104 镜像，开机即可使用发布页标明的正式软件。**已有 1104 卡**在 Studio → 设置 → 软件更新 检查并安装新版。最初的 1104 卡若从未准备过在线更新，先运行一次准备工具并重启。[原卡首次准备说明](https://github.com/fanhao375/microduck-replica/blob/microduck-software-v2026.11.20/software/updater/stock1104/README.md)
+
+**瑞莎 ZERO 3W 旧卡查不到版本、更新按钮一直灰色**　预装 2026.12.20 的 1104 镜像已修复 [#74](https://github.com/fanhao375/microduck-replica/issues/74)。旧卡仅升级 Studio 仍可能保留旧的独立更新服务。请先看[适用范围和恢复步骤](software/updater/repair1104/README.md)及[验收记录](docs/1104-旧卡更新修复验收.md)。当前提供源码供备份卡验证，尚未正式发放离线 ZIP。
 
 **飞特 HD-1910 版本已完成整机实机验证：站立、行走、前滚翻后起身均已跑通。** 主线使用 **15 颗飞特 HD-1910 舵机**，提供可烧录的**复刻镜像**和 **Microduck Studio 网页中控**，通过手机或电脑浏览器完成配网、标定和遥控。
 
@@ -63,7 +67,7 @@
 ### 适用版本
 
 - **飞特 HD-1910 + Radxa Zero 3W**：使用本仓复刻镜像和 Studio 网页中控。
-- **飞特 HD-1910 + Radxa Cubie A7Z（预览）**：[适配源码与说明](radxa-cubie-a7z/README.md) · [按主板下载镜像](#按主板下载镜像)。预览镜像的实机验收范围见发布页。
+- **飞特 HD-1910 + Radxa Cubie A7Z** 推荐使用[社区候选版 RC1](https://github.com/qianruiluo/microduck-replica-a7z/releases/tag/a7z-duck-image-20261212-rc1)。
 - **香橙派 Orange Pi Zero 3W（A733）**：社区移植提供热点配网和 Studio，运动能力待实板验证。[适配源码与说明](software/orangepi-zero3w/README.md)
 - **Dynamixel XL330**：提供对应 CAD 与装配资料，需使用匹配的运行软件。
 
@@ -75,12 +79,12 @@
 
 有人在做同样的事，凑了个微信群一起讨论复刻进度、踩过的坑、元件采购。
 
-下面是**鸭子复刻群 19**的二维码（微信群满 200 人后无法扫码加入）。
+下面是**鸭子复刻群 20**的二维码（微信群满 200 人后无法扫码加入）。
 
 <div align="center">
-  <img src="assets/wechat-group-19-20261220.png" alt="鸭子复刻群 19 微信二维码" width="280">
+  <img src="assets/wechat-group-20-20261224.png" alt="鸭子复刻群 20 微信二维码" width="280">
   <br>
-  <sub><b>鸭子复刻群 19 · 二维码在 2026-12-27 前有效</b>（微信群码 7 天自动失效）<br>
+  <sub><b>鸭子复刻群 20 · 二维码在 2026-12-31 前有效</b>（微信群码 7 天自动失效）<br>
   过期了请开个 <a href="https://github.com/fanhao375/microduck-replica/issues">issue</a> 说一声，我会换上新的</sub>
 </div>
 
@@ -278,6 +282,7 @@
 | [@yoyojacky](https://github.com/yoyojacky) | **Rust 版飞特舵机测试工具**（[PR #27](https://github.com/fanhao375/microduck-replica/pull/27)，已合并）。自己实现的最小 STS/SCS 协议（帧打包、校验和、ping、读写寄存器、状态解析），命令行可以扫描总线（带进度条）、读状态、转到指定位置、单颗测试和批量测试，输出位置偏差、峰值电流、峰值负载、电压温度并判定 PASS/FAIL。台架验收一条命令出汇总表 → [`tools/sts3215Servo_testtool/`](tools/sts3215Servo_testtool/) |
 | [@Abo1ish](https://github.com/Abo1ish) | **IMU 小板固件 + 调试台姿态显示**（[PR #32](https://github.com/fanhao375/microduck-replica/pull/32)，已合并）。给官方没开源的那块 imu_to_dxl 写了 STM32G031 固件底子，在实板上验证过，带主机端测试和一份写清楚边界的 [`VALIDATION.md`](hardware/imu_to_dxl/firmware/VALIDATION.md) → [`hardware/imu_to_dxl/firmware/`](hardware/imu_to_dxl/firmware/)；再用 J-Link 把 IMU 姿态实时读出来并进了网页调试台，3D 鸭子的躯干跟着真板子转（`--imu-jlink`，没板子也能用 `--imu-demo` 先看效果）→ [`tools/servo-web/`](tools/servo-web/) |
 | [@yansis2026](https://github.com/yansis2026) | **手机版中控与离线语音**（[PR #52](https://github.com/fanhao375/microduck-replica/pull/52)，已合并）。在 `/m` 提供手机手柄、模型管理和摄像头画面。手机麦克风通过 HTTPS 把语音送到鸭子，由板载 Vosk 识别，连鸭子热点就能离线使用。贡献者在自己的鸭子上跑通了这套流程，合并版已通过软件回归，待实机复测。见[手机与离线使用指南](software/studio/deploy/OFFLINE.md)。 |
+| [@Liangjin5437](https://github.com/Liangjin5437) | **[fanduck 安卓客户端](software/fanduck-app/README.md)**（[PR #99](https://github.com/fanhao375/microduck-replica/pull/99)）。感谢作者把蓝牙配网、相机画面、双摇杆遥控、动作和语音做进一个独立 App，并贡献了 Flutter 源码、测试和编译说明。 |
 | [@Liangjin5437](https://github.com/Liangjin5437) | **两款主板适配**。为 Cubie A7Z 适配飞特 HD-1910 和总线 IMU，提供热点配网、UART 分组读取、Studio、温控和镜像工具（[#54](https://github.com/fanhao375/microduck-replica/pull/54)），并在自己的 A7Z 上验证了 [IMX219 的 4:3 画面](radxa-cubie-a7z/control/camera/README.md)（[#58](https://github.com/fanhao375/microduck-replica/pull/58)）。为[香橙派 Zero 3W（A733）](software/orangepi-zero3w/README.md)提供预装 Studio、首次网页设密和只读主控（[#55](https://github.com/fanhao375/microduck-replica/pull/55)）。 |
 | [@wwwgrass](https://github.com/wwwgrass) | **Studio 语音、标定与设备维护**。为鸭子加上[豆包语音回复和浏览器试听（#61）](https://github.com/fanhao375/microduck-replica/pull/61)、[手机 AI 对话、头嘴联动和摄像头识图（#62）](https://github.com/fanhao375/microduck-replica/pull/62)。支持在配套驱动下[保持 HOME 站姿验证并保存 IMU 安装方向（#63）](https://github.com/fanhao375/microduck-replica/pull/63)，也能从 Studio [备份和恢复配置、安全关机、下载手机证书（#64）](https://github.com/fanhao375/microduck-replica/pull/64)。另贡献了[IMX219 夜间曝光补丁（#65）](https://github.com/fanhao375/microduck-replica/pull/65)，已完成编译验证，暗光画质待实机验证。 |
 | 微信群的鸭友 | **Radxa Zero 3W V1.12J 的启动方案**。这批板子（WiFi 换成 AIC8800DS2）光换瑞莎引导还是起不来，他实测出设备树也得换成瑞莎 B1 的：**B1 引导 + B1 DTB + Armbian 6.1.115 内核 + Trixie 系统**，跑通了 → 写进了[踩坑记录](踩坑记录.md#软件)和[镜像使用说明](tools/radxa/镜像使用说明.md#6-如果你的板子不是这一批) |
