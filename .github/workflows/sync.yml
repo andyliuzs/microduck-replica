@@ -19,9 +19,23 @@ jobs:
 
       - name: Sync fork
         run: |
-          git remote add upstream https://github.com/fanhao375/microduck-replica.git
-          git fetch upstream master
+          LOG=/tmp/sync.log; : > "$LOG"
+
+          run_step() {
+            name="$1"; shift
+            echo "--- step: $name ---" >> "$LOG"
+            if ! "$@" >> "$LOG" 2>&1; then
+              echo "::error::STEP FAILED: $name"
+              tail -n 4 "$LOG" | while IFS= read -r line; do
+                echo "::error::$line"
+              done
+              exit 1
+            fi
+          }
+
+          run_step remote-add git remote add upstream https://github.com/fanhao375/microduck-replica.git
+          run_step fetch-upstream git fetch upstream master
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git merge upstream/master --no-edit
-          git push origin master
+          run_step merge git merge upstream/master --no-edit -X theirs
+          run_step push git push origin master
