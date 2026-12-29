@@ -4,6 +4,8 @@ on:
   schedule:
     - cron: '0 * * * *'
   workflow_dispatch: # 允许手动触发
+  push:
+    branches: [master] # 推送到 master 时立即同步一次，便于诊断
 
 permissions:
   contents: write # 允许 GITHUB_TOKEN 推送同步结果到 fork
