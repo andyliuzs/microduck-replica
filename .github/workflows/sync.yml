@@ -39,5 +39,20 @@ jobs:
           run_step fetch-upstream git fetch upstream master
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          BEFORE=$(git rev-parse HEAD)
           run_step merge git merge upstream/master --no-edit -X theirs
+          AFTER=$(git rev-parse HEAD)
+
+          # GITHUB_TOKEN 的推送不允许改动 .github/workflows/ 下的文件
+          # （GitHub 会拒绝：refusing to allow a GitHub App to create or update workflow）。
+          # 因此合并后把 workflow 文件恢复为 fork 侧版本，让推送只包含普通文件变更。
+          # 代价：上游对自身 workflow 的更新不会被 fork 跟随（fork 的镜像内容不受影响）。
+          if [ "$BEFORE" != "$AFTER" ]; then
+            run_step pin-workflows git checkout "$BEFORE" -- .github/workflows
+            if ! git diff --cached --quiet; then
+              run_step amend git commit --amend --no-edit
+            fi
+          fi
+
           run_step push git push origin master
